@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>量杯小偵探</title>
+<meta name="claude:search" content="給國小三年級的量杯互動練習。學生可以倒水數格子，算出一格是多少毫升，讀量杯水量，並把兩杯水合成幾公升幾毫升。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:light;--bg:#eef6f7;--card:#fff;--ink:#17323a;--line:#9bb8be;--water:#4fb6e8;--act:#0b6e8a;--on:#fff;--hi:#ffe27a;--hiink:#3a2c00}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f2127;--card:#17313a;--ink:#e8f4f6;--line:#55777f;--water:#2b8fc4;--act:#7fd3ea;--on:#06222b}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f2127;--card:#17313a;--ink:#e8f4f6;--line:#55777f;--water:#2b8fc4;--act:#7fd3ea;--on:#06222b}
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:720px;margin:auto;padding:16px}
+h1{margin:4px 0 12px;font-size:1.7rem}
+h2{font-size:1.2rem;margin:0 0 8px}
+button,input{font:inherit;color:inherit;border:2px solid var(--act);border-radius:10px;background:var(--card);padding:6px 14px}
+button{cursor:pointer}
+button[aria-pressed=true],.go{background:var(--act);color:var(--on)}
+input{width:6em}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.box{background:var(--card);border-radius:14px;padding:16px;margin-top:12px}
+.cups{display:flex;gap:8px;justify-content:center}
+.cups>div{flex:1;max-width:260px;text-align:center}
+svg{width:100%;height:auto;fill:var(--ink)}
+.say{background:var(--hi);color:var(--hiink);border-radius:10px;padding:8px 14px;min-height:3em}
+table{border-collapse:collapse;width:100%;text-align:center;font-size:1.3rem}
+td,th{border:1px solid var(--line);padding:4px}
+</style>
+</head>
+<body>
+<main>
+<h1>量杯小偵探</h1>
+<nav class="row" id="nav"></nav>
+
+<section class="box" id="p0">
+<h2>一格是多少？先看兩個數字中間有幾格</h2>
+<div class="row">100 到 200 分成 <span id="ns"></span></div>
+<div class="cups"><div id="c0"></div></div>
+<div class="row"><button class="go" id="pour">倒 1 格水</button><button id="reset">重來</button></div>
+<p class="say" id="s0" aria-live="polite"></p>
+<div class="row">我猜一格是 <span id="gs"></span></div>
+<div class="say" id="f0" aria-live="polite">選一個答案。</div>
+</section>
+
+<section class="box" id="p1" hidden>
+<h2>讀量杯</h2>
+<div class="cups"><div id="c1"></div></div>
+<div class="row">① 一格是 <input id="a" inputmode="numeric"> 毫升</div>
+<div class="row">② 水有 <input id="b" inputmode="numeric"> 毫升</div>
+<div class="row"><button class="go" id="chk">檢查</button><button id="new">換一題</button></div>
+<p class="say" id="s1" aria-live="polite"></p>
+</section>
+
+<section class="box" id="p2" hidden>
+<h2>兩杯水合起來</h2>
+<div class="cups"><div id="c2"></div><div id="c3"></div></div>
+<div class="row">第二杯多幾格？<input type="range" id="g" min="1" max="9" value="3" style="width:200px;padding:0"></div>
+<table id="tb" hidden><tr><th>公升</th><th colspan="3">毫升</th></tr><tr><td></td><td>百位</td><td>十位</td><td>個位</td></tr><tr id="tr"></tr></table>
+<p class="say" id="s2" aria-live="polite"></p>
+<h2>換你寫寫看：兩杯一共是多少？</h2>
+<div class="row" id="q"></div>
+<p class="say" id="s3" aria-live="polite">先數格子，再想一格是多少。</p>
+</section>
+<section class="box" id="p3" hidden style="text-align:center">
+<div style="font-size:4rem" aria-hidden="true">🏆</div>
+<h2 style="font-size:2rem">恭喜通關！</h2>
+<p>你是量杯小偵探！你學會了：</p>
+<p class="say">① 相差的量 ÷ 格數＝一格的量<br>② 量杯最下面是 0，再一格一格往上數<br>③ 1000 毫升＝1 公升，300 毫升的 3 寫在百位</p>
+<button class="go" id="re">從頭再玩一次</button>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+// max: 容量, step: 一格, major: 標數字間隔, v: 水量
+function cup(min,max,step,major,v,label,hide0){
+  const y=m=>270-(m-min)/(max-min)*250;
+  let s=`<svg viewBox="0 0 200 290" role="img" aria-label="${label}"><rect x="50" y="${y(v)}" width="120" height="${270-y(v)}" style="fill:var(--water)"/><path d="M50 8V270H170V8" fill="none" stroke="var(--ink)" stroke-width="3"/>`;
+  for(let m=min;m<=max;m+=step){
+    const big=(m-min)%major==0;
+    s+=`<path d="M50 ${y(m)}h${big?45:25}" stroke="var(--ink)" stroke-width="${big?3:1.5}"/>`;
+    if(big&&!(hide0&&m==0))s+=`<text x="44" y="${y(m)+5}" text-anchor="end" font-size="15">${m}</text>`;
+  }
+  return s+`</svg><div>${label}</div>`;
+}
+const go=i=>{[0,1,2,3].forEach(k=>$('p'+k).hidden=k!=i);press($('nav'),$('nav').children[i]);scrollTo(0,0)};
+const press=(box,b)=>[...box.children].forEach(x=>x.setAttribute('aria-pressed',x==b));
+function btn(box,text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=()=>{press(box,b);fn()};box.append(b);return b}
+
+['① 一格是多少','② 讀水量','③ 兩杯合起來'].forEach((t,i)=>btn($('nav'),t,()=>go(i)));
+press($('nav'),$('nav').firstChild);
+
+let n=10,k=0,done0=new Set(),ok2=0,ok3=0;
+function fix(id,html,label,fn){
+  const e=$(id);e.innerHTML=html;
+  const b=document.createElement('button');b.textContent=label;b.onclick=fn;
+  e.append(document.createElement('br'),b);
+}
+const count=(from,step,c)=>Array.from({length:c+1},(_,i)=>from+i*step).join(' → ');
+function draw0(){
+  const u=100/n;
+  $('c0').innerHTML=cup(100,200,u,100,100+k*u,'毫升');
+  $('s0').innerHTML=k==0?`100 到 200 平分成 ${n} 格。猜猜看，一格是多少？可以倒水數數看。`
+   :k<n?`跳著數：${count(100,u,k)}<br>倒了 ${k} 格。`
+   :`跳著數：${count(100,u,k)}<br>倒滿 ${n} 格，剛好到 200。`;
+}
+function set0(x){n=x;k=0;draw0();press($('gs'),null);$('f0').textContent='選一個答案。';press($('ns'),[...$('ns').children].find(c=>c.textContent==x+' 格'))}
+[5,10].forEach(x=>btn($('ns'),x+' 格',()=>set0(x)));
+$('pour').onclick=()=>{if(k<n)k++;draw0()};
+$('reset').onclick=()=>{k=0;draw0()};
+[10,20,50].forEach(x=>btn($('gs'),x+' 毫升',()=>{
+  const end=100+n*x;
+  if(end!=200)return fix('f0',`如果一格是 ${x}，數 ${n} 格是<br>${count(100,x,n)}<br>最後是 ${end}，${end<200?'還不到':'超過'} 200。<br><b>觀念：${n} 格合起來要剛好是 100 毫升。</b>`,'重新練習',()=>set0(n));
+  done0.add(n);
+  const msg=`答對了！100 ÷ ${n} 格＝一格 ${x} 毫升。`;
+  if(done0.size<2)fix('f0',msg,'下一題',()=>set0(n==10?5:10));
+  else fix('f0',msg+'<br>第 ① 關完成！','下一題：② 讀水量',()=>go(1));
+}));
+set0(5);
+
+let u,v;
+function quiz(){
+  u=[10,20,25,50][Math.random()*4|0];
+  do v=u*(1+(Math.random()*(500/u)|0));while(v%100==0);
+  $('c1').innerHTML=cup(0,500,u,100,v,'毫升',true);
+  clear1();
+}
+function clear1(){$('a').value=$('b').value='';$('chk').disabled=false;$('s1').textContent='先看兩個數字中間有幾格，算出一格，再讀水量。'}
+$('chk').onclick=()=>{
+  if(!$('a').value||!$('b').value){$('s1').textContent='兩格都要填喔。';return}
+  const a=+$('a').value,b=+$('b').value,low=v-v%100,c=100/u,h=(v-low)/u,zero='提示：量杯最下面是 0 毫升（只是沒有寫出來）。';
+  if(a!=u)fix('s1',`一格再想想。${zero}<br>從一個數字到下一個數字差 100 毫升，數數看中間有幾格，再用 100 ÷ 格數。`,'重新練習',clear1);
+  else if(b!=v)fix('s1',`一格答對了！水量再想想。<br>${b==low+h?`每一格是 ${u} 毫升，不是 1 毫升。`:zero}<br>找到水面下面最近的刻度數字，再一格加 ${u} 往上數。`,'重新練習',clear1);
+  else{
+    ok2++;$('chk').disabled=true;
+    const msg=`答對了！一格 ${u} 毫升，從 ${low} 往上數 ${h} 格是 ${v} 毫升。`;
+    if(ok2<2)fix('s1',msg,'下一題',quiz);
+    else fix('s1',msg+'<br>第 ② 關完成！','下一題：③ 兩杯合起來',()=>go(2));
+  }
+};
+$('new').onclick=quiz;quiz();
+
+function draw2(){
+  const g=+$('g').value,m=g*100;
+  $('c2').innerHTML=cup(0,1000,100,500,1000,'第一杯：滿的');
+  $('c3').innerHTML=cup(0,1000,100,500,m,'第二杯');
+  $('tb').hidden=true;
+  $('s2').textContent='看看兩杯水，一共是幾公升幾毫升？';
+  $('q').innerHTML='<input id="L" inputmode="numeric" aria-label="公升"> 公升 <input id="ml" inputmode="numeric" aria-label="毫升"> 毫升 <button class="go" id="ok">檢查</button>';
+  $('s3').textContent='先算第二杯一格是多少。';
+  const table=(x)=>{$('tb').hidden=false;$('tr').innerHTML=x.map(d=>`<td>${d}</td>`).join('')};
+  $('ok').onclick=()=>{
+    if(!$('L').value||!$('ml').value){$('s3').textContent='兩格都要填喔。';return}
+    const L=+$('L').value,x=+$('ml').value;
+    if(L==1&&x==m){
+      ok3++;$('ok').disabled=true;table([1,g,0,0]);
+      $('s2').innerHTML=`第一杯 1000 毫升＝1 公升。第二杯 ${g} 格＝${m} 毫升，「${g}」寫在百位。`;
+      const next=()=>{let y;do y=1+Math.random()*9|0;while(y==g);$('g').value=y;draw2()};
+      if(ok3<2)fix('s3',`答對了！1 公升 ${m} 毫升。`,'下一題',next);
+      else fix('s3',`答對了！1 公升 ${m} 毫升。<br>三關全部完成！`,'看通關畫面',()=>go(3));
+    }else{
+      table(['?','?','?','?']);
+      $('s2').textContent='提示：用表格想一想。1000 毫升要寫在「公升」，幾百毫升要寫在「百位」。';
+      fix('s3',L!=1?'公升再想想：第一杯滿滿的 1000 毫升是幾公升？':x==g?'你寫的是「格數」。第二杯的一格是多少毫升？':'毫升再想想：500 毫升分成 5 格，一格是多少？','重新練習',()=>{$('L').value=$('ml').value='';$('s3').textContent='再試一次。'});
+    }
+  };
+}
+$('g').oninput=draw2;draw2();
+$('re').onclick=()=>{done0.clear();ok2=ok3=0;set0(5);quiz();$('g').value=3;draw2();go(0)};
+</script>
+</body>
+</html>
